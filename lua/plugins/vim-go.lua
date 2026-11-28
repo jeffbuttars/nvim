@@ -144,7 +144,32 @@ return {
         "<cmd>GoGenReturn<cr>",
         { noremap = true, desc = "Generate return" }
       )
-      -- vim.keymap.set({ "n" }, "<leader>Gl", "<cmd>GoLint<cr>", { noremap = true, desc = "Lint" })
+      vim.keymap.set({ "n" }, "<leader>Ge", function()
+        local module_root = vim.fs.root(0, "go.mod")
+        if not module_root then
+          vim.notify("errortype: no go.mod found", vim.log.levels.ERROR)
+          return
+        end
+
+        vim.system(
+          { "errortype", "-recommended", "./..." },
+          { cwd = module_root, text = true },
+          vim.schedule_wrap(function(result)
+            if result.code == 0 then
+              vim.notify("errortype: no findings")
+            elseif result.code == 3 then
+              vim.fn.setqflist({}, " ", {
+                title = "errortype",
+                lines = vim.split(vim.trim(result.stderr), "\n"),
+                efm = "%f:%l:%c: %m",
+              })
+              vim.cmd("copen")
+            else
+              vim.notify("errortype failed:\n" .. result.stderr, vim.log.levels.ERROR)
+            end
+          end)
+        )
+      end, { noremap = true, desc = "Lint error types (errortype)" })
       -- vim.keymap.set({ "n" }, "<leader>Gd", function()
       --   local pkg = get_quoted_string_under_cursor()
       --   if #pkg == 0 then

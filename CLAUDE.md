@@ -37,6 +37,8 @@ This is a customized NeoVim configuration built on LazyVim. It uses lazy.nvim fo
    - Uses ray-x/go.nvim plugin with custom keymaps under `<leader>G`
    - Mage is set as the default makeprg for Go files
    - Extensive Go-specific commands (GoAddTag, GoFillStruct, GoBuild, GoAddTest, etc.)
+   - `errortype` runs through nvim-lint on Go buffers (inline diagnostics for the buffer's
+     package); `<leader>Ge` runs it on the whole module into the quickfix list
 
 ## Development Commands
 
