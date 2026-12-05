@@ -459,8 +459,4 @@ return {
   --     })
   --   end,
   -- },
-
-  {
-    "CoreyKaylor/diffbandit.nvim",
-  },
 }
