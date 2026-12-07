@@ -2,10 +2,29 @@ vim.g.color_light = "catppuccin-latte"
 -- vim.g.color_dark = "catppuccin-mocha"
 -- vim.g.color_dark = "thorn"
 -- vim.cmd.colorscheme("kintsugi-dark") -- or "kintsugi-flared"
-vim.g.color_dark = "catppuccin-nvim"
+-- vim.g.color_dark = "catppuccin-nvim"
+vim.g.color_dark = "onedark"
+vim.g.color_dark = "blade-runner"
 
 return {
   { "roobert/tailwindcss-colorizer-cmp.nvim", config = true, lazy = true, enabled = false },
+
+  {
+    "alibi85/blade-runner.nvim",
+    lazy = false,
+    priority = 1000,
+    opts = {
+      rainbow_brackets = true, -- Tree-sitter bracket colors
+      sql_strings = true, -- bold SQL keywords inside strings
+      transparent = false, -- keep false if using Ghostty bloom shader (#141A28 check)
+      terminal_colors = true, -- set vim.g.terminal_color_0..15
+      on_highlights = nil, -- function(highlights, palette) end
+    },
+    config = function(_, opts)
+      require("blade-runner").setup(opts)
+      vim.cmd.colorscheme("blade-runner")
+    end,
+  },
 
   { "folke/lsp-colors.nvim" },
 
