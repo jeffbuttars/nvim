@@ -111,6 +111,17 @@ vim.keymap.del("n", "<leader>fn")
 -- quit
 vim.keymap.del("n", "<leader>qq")
 
+-- LazyVim's <C-l> window nav shadows nvim's CTRL-L-default, which clears multicursors
+local multicursor_ns = vim.api.nvim_create_namespace("nvim.multicursor")
+vim.keymap.set("n", "<C-l>", function()
+  if #vim.api.nvim_buf_get_extmarks(0, multicursor_ns, 0, -1, { limit = 1 }) > 0 then
+    return "<Cmd>nohlsearch|diffupdate|call nvim_buf_clear_namespace(0, "
+      .. multicursor_ns
+      .. ", 0, -1)|normal! <C-L><CR>"
+  end
+  return "<C-w>l"
+end, { expr = true, remap = true, desc = "Clear multicursors, else go to right window" })
+
 -- REMAPS --
 -- ALT is used by my WM, so we remap things that use ALT that are useful
 vim.keymap.del("v", "<A-j>")
