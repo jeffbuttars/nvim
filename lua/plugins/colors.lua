@@ -4,7 +4,7 @@ vim.g.color_light = "catppuccin-latte"
 -- vim.cmd.colorscheme("kintsugi-dark") -- or "kintsugi-flared"
 -- vim.g.color_dark = "catppuccin-nvim"
 vim.g.color_dark = "onedark"
-vim.g.color_dark = "blade-runner"
+-- vim.g.color_dark = "blade-runner"
 
 return {
   { "roobert/tailwindcss-colorizer-cmp.nvim", config = true, lazy = true, enabled = false },
@@ -22,7 +22,7 @@ return {
     },
     config = function(_, opts)
       require("blade-runner").setup(opts)
-      vim.cmd.colorscheme("blade-runner")
+      -- vim.cmd.colorscheme("blade-runner")
     end,
   },
 
