@@ -14,7 +14,7 @@ return {
     lazy = false,
     priority = 1000,
     opts = {
-      rainbow_brackets = true, -- Tree-sitter bracket colors
+      rainbow_brackets = false, -- Tree-sitter bracket colors
       sql_strings = true, -- bold SQL keywords inside strings
       transparent = false, -- keep false if using Ghostty bloom shader (#141A28 check)
       terminal_colors = true, -- set vim.g.terminal_color_0..15
@@ -26,22 +26,9 @@ return {
     end,
   },
 
-  { "folke/lsp-colors.nvim" },
-
-  {
-    "kungfusheep/mfd.nvim",
-    lazy = false,
-    priority = 1000,
-    -- config = function()
-    --   vim.cmd("colorscheme mfd-nerv")
-    -- end,
-  },
-
   { "rose-pine/neovim", name = "rose-pine" },
   {
     "jpwol/thorn.nvim",
-    lazy = false,
-    priority = 1000,
     opts = {
       -- background = "warm",
       background = "cold",
@@ -64,16 +51,7 @@ return {
     },
   },
 
-  { "rebelot/kanagawa.nvim" },
-  { "EdenEast/nightfox.nvim" },
-  { "marko-cerovac/material.nvim" },
   { "craftzdog/solarized-osaka.nvim" },
-  {
-    "scottmckendry/cyberdream.nvim",
-    lazy = false,
-    priority = 1000,
-  },
-  { "shaunsingh/nord.nvim" },
   {
     "LazyVim/LazyVim",
     opts = {
@@ -87,9 +65,6 @@ return {
     event = { "WinNew" },
   },
   {
-    "alexxGmZ/e-ink.nvim",
-  },
-  {
     "sainnhe/everforest",
     config = function()
       vim.g.everforest_background = "hard"
@@ -100,9 +75,6 @@ return {
       -- -- vim.opt.background = "dark"
       -- -- vim.opt.background = "light"
     end,
-  },
-  {
-    "vertexE/synth.nvim",
   },
   {
     "navarasu/onedark.nvim",
@@ -132,43 +104,5 @@ return {
         },
       },
     },
-  },
-  {
-    "oskarnurm/koda.nvim",
-    lazy = false, -- make sure we load this during startup if it is your main colorscheme
-    priority = 1000, -- make sure to load this before all the other start plugins
-    -- config = function()
-    --   require("koda").setup({
-    --     transparent = true,
-    --     cache = false,
-    --     on_highlights = function(hl, c)
-    --       hl.CursorColumn = { bg = c.line }
-    --     end,
-    --   })
-    --   vim.cmd("colorscheme koda")
-    -- end,
-    opts = {
-      transparent = true, -- enable for transparent backgrounds
-      cache = false,
-
-      on_highlights = function(hl, c)
-        hl.CursorColumn = { bg = c.line }
-      end,
-    },
-  },
-  {
-    "metalelf0/kintsugi-nvim",
-    lazy = false,
-    priority = 1000,
-    config = function()
-      require("kintsugi").setup({
-        variant = "dark", -- "dark" | "flared"
-        transparent = false,
-        terminal_colors = true,
-        bold_keywords = true,
-        italic_comments = false,
-      })
-      -- vim.cmd.colorscheme("kintsugi-dark") -- or "kintsugi-flared"
-    end,
   },
 }

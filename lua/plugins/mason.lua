@@ -5,7 +5,6 @@ return {
   opts = {
     ensure_installed = {
       "bash-language-server",
-      "codespell",
       "cueimports",
       "cuelsp",
       "delve",
@@ -17,15 +16,11 @@ return {
       "goimports",
       "gopls",
       "gomodifytags",
-      "gomodifytags",
-      "htmlhint",
       "html-lsp",
-      "jedi-language-server",
       "markdownlint-cli2",
       "markdown-toc",
       "mypy",
       "prettier",
-      "revive",
       "ruff",
       "shfmt",
       "stylua",
