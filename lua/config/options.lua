@@ -24,7 +24,14 @@ vim.opt.updatetime = 1000 -- Save swap file and trigger CursorHold
 -- vim.opt.pumheight = 15 -- Maximum number of entries in a popup
 -- vim.opt.pumblend = 0 -- Set to 0 if using transparency causes rendering issues
 vim.opt.pumblend = 15
-vim.api.nvim_set_hl(0, "PmenuSel", { blend = 0 })
+-- Colorschemes reset highlights, so re-apply after each one loads.
+vim.api.nvim_create_autocmd("ColorScheme", {
+  callback = function()
+    local pmenu_sel = vim.api.nvim_get_hl(0, { name = "PmenuSel", link = false })
+    pmenu_sel.blend = 0
+    vim.api.nvim_set_hl(0, "PmenuSel", pmenu_sel)
+  end,
+})
 -- vim.api.nvim_set_hl(0, "Pmenu", { blend = 0 })
 
 -- Disable LazyVim auto format, default is true
@@ -32,7 +39,6 @@ vim.api.nvim_set_hl(0, "PmenuSel", { blend = 0 })
 -- This may be annoying, set to false if so
 -- opt.confirm = true -- Confirm to save changes before exiting modified buffer
 -- I like to have my files automatically reloaded if they change on disk
-vim.autoread = true
 vim.opt.autowriteall = true
 
 --  The title of the window to titlestring

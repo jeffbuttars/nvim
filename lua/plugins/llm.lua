@@ -9,7 +9,12 @@ local nes_toggle_maybe_update = function()
 end
 
 vim.api.nvim_create_autocmd("LspAttach", {
-  callback = function()
+  group = vim.api.nvim_create_augroup("InlineCompletionCycle", { clear = true }),
+  callback = function(args)
+    local client = vim.lsp.get_client_by_id(args.data.client_id)
+    if not (client and client:supports_method("textDocument/inlineCompletion")) then
+      return
+    end
     -- vim.keymap.set("i", "<c-j>", function()
     --   if not vim.lsp.inline_completion.get() then
     --     return "<c-j>"
@@ -18,11 +23,11 @@ vim.api.nvim_create_autocmd("LspAttach", {
     --
     vim.keymap.set("i", "<C-n>", function()
       vim.lsp.inline_completion.select({ count = 1 })
-    end, { expr = true, desc = "Next Suggestion" })
+    end, { buffer = args.buf, desc = "Next Suggestion" })
 
     vim.keymap.set("i", "<C-p>", function()
       vim.lsp.inline_completion.select({ count = -1 })
-    end, { expr = true, desc = "Previous Suggestion" })
+    end, { buffer = args.buf, desc = "Previous Suggestion" })
   end,
 })
 

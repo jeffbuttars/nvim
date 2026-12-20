@@ -8,11 +8,17 @@
 -- vim.cmd([["hi clear MiniSnippetsUnvisited"]])
 
 -- vim.api.nvim_set_hl(0, "MiniSnippetsUnvisited", {})
-vim.api.nvim_set_hl(0, "MiniSnippetsVisited", {})
-
 -- vim.api.nvim_set_hl(0, "MiniSnippetsFinal", {})
-vim.api.nvim_set_hl(0, "MiniSnippetsCurrent", {})
-vim.api.nvim_set_hl(0, "MiniSnippetsCurrentReplace", {})
+
+-- Linked to NONE, not cleared: mini.snippets re-applies its `default = true` groups on
+-- ColorScheme, and those only skip groups that are already defined.
+vim.api.nvim_create_autocmd("ColorScheme", {
+  callback = function()
+    vim.api.nvim_set_hl(0, "MiniSnippetsVisited", { link = "NONE" })
+    vim.api.nvim_set_hl(0, "MiniSnippetsCurrent", { link = "NONE" })
+    vim.api.nvim_set_hl(0, "MiniSnippetsCurrentReplace", { link = "NONE" })
+  end,
+})
 
 return {
   "nvim-mini/mini.snippets",
