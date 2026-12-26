@@ -44,4 +44,30 @@ describe("chezmoi explorer", function()
 
     assert.matches("file", vim.api.nvim_get_current_line())
   end)
+
+  it("runs a shortcut on the file under the cursor in the tree", function()
+    home.track(".a", "old")
+    home.track(".b", "old")
+    helpers.write(home.path .. "/.a", "new")
+    helpers.write(home.path .. "/.b", "new")
+    open()
+    vim.fn.search([[\.b$]])
+
+    status.current("re_add")
+
+    assert.equal("old", helpers.read(home.source .. "/dot_a"))
+    assert.equal("new", helpers.read(home.source .. "/dot_b"))
+  end)
+
+  it("updates the tree after a shortcut in a diff pane", function()
+    home.track(".a", "old")
+    helpers.write(home.path .. "/.a", "new")
+    open()
+    local tree = vim.api.nvim_get_current_buf()
+    vim.cmd("wincmd l")
+
+    status.current("re_add")
+
+    assert.same({ "No files are out of step" }, vim.api.nvim_buf_get_lines(tree, 0, -1, false))
+  end)
 end)

@@ -266,6 +266,21 @@ local function operate(name)
   end
 end
 
+M.refresh = refresh
+
+function M.in_tree()
+  return alive() and vim.api.nvim_get_current_buf() == state.buf
+end
+
+-- runs an action on the file under the cursor in the tree
+function M.run(action)
+  if action == "merge" then
+    select_line(true)
+  else
+    operate(action)
+  end
+end
+
 local function diff_keymaps()
   local api = require("codediff.api")
   for lhs, rhs in pairs({

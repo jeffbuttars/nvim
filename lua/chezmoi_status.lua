@@ -224,6 +224,11 @@ end
 
 -- runs an action on the file in the current buffer, whether it is the home file or chezmoi's copy
 function M.current(action)
+  local explorer = package.loaded.chezmoi_explorer
+  if explorer and explorer.in_tree() then
+    explorer.run(action)
+    return
+  end
   local path = vim.api.nvim_buf_get_name(0)
   if path == "" or vim.bo.buftype ~= "" then
     vim.notify("This buffer is not a file", vim.log.levels.WARN)
@@ -259,6 +264,9 @@ function M.current(action)
   end
   M.operations[action](item)
   vim.cmd.checktime()
+  if explorer and explorer.is_current() then
+    explorer.refresh()
+  end
 end
 
 function M.open()
