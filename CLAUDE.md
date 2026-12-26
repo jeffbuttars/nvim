@@ -119,6 +119,35 @@ Many default LazyVim keymaps are explicitly deleted in `keymaps.lua` (buffer nav
 - Tests: `nvim --headless --noplugin -u tests/minimal_init.lua -c "PlenaryBustedDirectory
   tests/chezmoi/ { minimal_init = 'tests/minimal_init.lua' }"`. They use a temporary home folder.
 
+## Rex client
+
+`lua/rex_client/` shows terminals from a Rex server inside Neovim. `:Rex` / `<leader>rr` picks a
+session, and `:Rex NAME` opens or creates one. Quitting Neovim only detaches.
+
+- `websocket.lua`, `control.lua`, `stream.lua`: the connection. The running server documents its
+  protocol: `curl --unix-socket $XDG_RUNTIME_DIR/rex/server.sock http://localhost/llms.txt`.
+- `ghostty.lua`: LuaJIT FFI to `libghostty-vt.so.0` (from the `ghostty` package), which decodes the
+  snapshot Rex sends first. Its struct layouts are copied from the ghostty 1.4.0 headers, so check
+  them after a ghostty update.
+- `session.lua`: keeps a Rex session's windows and panes matched with Neovim's tabs and splits. Rex
+  is the source of truth: keys only send a request, and the change shows up when Rex's new view
+  arrives. `:q` hides a pane, and `<leader>rx` ends its program.
+- `agents.lua`: the status each terminal reports (OSC 7501, which Claude Code sends by itself), from
+  every session. `sidebar.lua` draws them (`<leader>ra`), and `<leader>rn` goes to the next blocked
+  one. A done agent counts as idle once you visit it, which only this Neovim remembers.
+- `prefix.lua`: herdr's keys after `Ctrl-b`, in Rex terminals only. They work while typing.
+- `claude.lua`: replaces `toggle` and `send` in `sidekick.cli` once Rex is connected, so
+  `<leader>ac` and the send keys use a Claude running in Rex. Check it after updating sidekick.
+- `layout.lua`: compares, builds and measures split trees. It doesn't talk to Rex.
+- `<leader>r` group: `rr` sessions, `rt` new tab, `rv`/`rs` split right or below, `rz` zoom, `rx`
+  end the program, `ru` undo that (for about a minute).
+- `help.lua`: `:RexHelp` / `<leader>r?`. Its key list comes from the real keymaps, but the rest is
+  written by hand, so update it when behavior changes.
+- `view.lua`: the terminal buffer. `vim.b.rex_state` is `live`, `reconnecting` or `exited`.
+- Tests: `nvim --headless --noplugin -u tests/minimal_init.lua -c "PlenaryBustedDirectory
+  tests/rex_client/ { minimal_init = 'tests/minimal_init.lua' }"`. The live tests start their own
+  private Rex server.
+
 ## Claude Code Integration
 
 Claude Code runs through `folke/sidekick.nvim` (`lua/plugins/llm.lua`; the `coder/claudecode.nvim`
