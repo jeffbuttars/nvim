@@ -190,4 +190,55 @@ describe("matching Rex and Neovim layouts", function()
       remote.assert_settled()
     end)
   end)
+
+  describe("with other windows around", function()
+    it("shows a terminal once after you switch its window to a file and back", function()
+      local right = remote.split(first)
+      child.open("work")
+      child.wait_panes({ { "row", { first, right } } }, "both panes")
+      child.lua("vim.cmd.stopinsert(); _G.terminal = vim.api.nvim_get_current_buf()")
+      local shown = child.focused()
+      child.lua("vim.cmd.enew()")
+      vim.wait(300)
+      child.lua("vim.cmd.buffer(_G.terminal)")
+      vim.wait(300)
+      child.wait_panes({ { "row", { first, right } } }, "both panes once")
+      assert.are.equal(shown, child.focused())
+    end)
+
+    it("shows a terminal once when you open it from a floating window", function()
+      child.lua([[
+        vim.api.nvim_open_win(vim.api.nvim_create_buf(false, true), true, {
+          relative = "editor", row = 2, col = 2, width = 60, height = 15,
+        })
+      ]])
+      child.open("work")
+      local count = child.lua([[
+        return #vim.tbl_filter(function(window)
+          return vim.b[vim.api.nvim_win_get_buf(window)].rex_block ~= nil
+        end, vim.api.nvim_list_wins())
+      ]])
+      assert.are.equal(1, count)
+    end)
+
+    it("keeps Rex's split sizes when another window closes", function()
+      local right = remote.split(first)
+      local below = remote.split(right, "vertical")
+      remote.act("session.resize_pane", {
+        direction = "vertical",
+        before_block_id = right,
+        after_block_id = below,
+        ratio = 0.25,
+      })
+      child.open("work")
+      child.wait_panes({ { "row", { first, { "col", { right, below } } } } }, "three panes")
+      child.lua("vim.o.equalalways = true; vim.cmd.stopinsert(); vim.cmd('wincmd t | new')")
+      vim.wait(300)
+      child.lua("vim.cmd.close()")
+      vim.wait(300)
+      remote.assert_settled()
+      local tiled = remote.window(1).layers[1].layout
+      assert.are.equal(0.25, tiled.split.after.split.ratio)
+    end)
+  end)
 end)

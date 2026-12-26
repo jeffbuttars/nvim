@@ -119,4 +119,45 @@ describe("prefix keys", function()
     wait_focus(second)
     assert.are.equal(2, #child.panes())
   end)
+
+  it("let programs have Ctrl-j, Ctrl-k and Ctrl-/ despite your global maps", function()
+    child.lua([[
+      vim.keymap.set("t", "<C-j>", "<C-n>")
+      vim.keymap.set("t", "<C-k>", "<C-p>")
+      vim.keymap.set("t", "<C-_>", "hijacked")
+    ]])
+    child.run("clear; stty -icanon; echo ready-$((1 + 1)); cat > /dev/null")
+    child.wait_text("ready-2")
+    child.type("a<C-k>b<C-_>c<C-j>d")
+    child.wait_text("a^Kb^_c^Jd")
+  end)
+
+  it("all reach a program that keeps changing its title", function()
+    local script, received = vim.fn.tempname(), vim.fn.tempname()
+    vim.fn.writefile({
+      "import os, select, sys, tty",
+      "tty.setraw(0)",
+      "os.write(1, b'started')",
+      "got, count = b'', 0",
+      "while b'!' not in got:",
+      "    count += 1",
+      "    os.write(1, b'\\x1b]2;title %d\\x07' % count * 5)",
+      "    if select.select([0], [], [], 0.0005)[0]:",
+      "        got += os.read(0, 999)",
+      "open(sys.argv[1], 'wb').write(got)",
+    }, script)
+    child.run(("python3 -I %s %s"):format(script, received))
+    child.wait_text("started")
+    local typed = {}
+    for index = 1, 800 do
+      typed[index] = string.char(97 + index % 26)
+      child.type(typed[index])
+      vim.wait(2)
+    end
+    child.type("!")
+    helpers.wait("the program's copy", function()
+      return vim.fn.getfsize(received) > 0
+    end)
+    assert.are.equal(table.concat(typed) .. "!", vim.fn.readfile(received)[1])
+  end)
 end)

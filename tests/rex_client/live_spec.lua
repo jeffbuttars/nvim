@@ -198,4 +198,22 @@ describe("live Rex server", function()
     local answer = ask_terminal("\\e]2;title\\a\\e[c")
     assert.are.equal(1, occurrences(answer, "[?"), answer)
   end)
+
+  it("refuses text Rex can't take, and stays connected", function()
+    open_new("work")
+    child.lua([[
+      _G.notes = {}
+      vim.notify = function(message)
+        table.insert(_G.notes, message)
+      end
+      local session, block_id = require("rex_client.session").current()
+      session.write(block_id, "caf\233")
+      session.write(block_id, ("x"):rep(1024 * 1024))
+      session.write(block_id, "echo fine-$((1 + 1))\r")
+    ]])
+    child.wait_text("fine-2")
+    local notes = child.lua("return _G.notes")
+    assert.matches("isn't UTF%-8", notes[1])
+    assert.matches("too much text", notes[2])
+  end)
 end)

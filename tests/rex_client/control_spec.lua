@@ -76,4 +76,34 @@ describe("control", function()
     end)
     assert.matches("server supports 0 to 30", connect(server.path).error)
   end)
+
+  it("says once why Rex refuses to reconnect", function()
+    local hellos, notes = 0, {}
+    server = helpers.fake_server(function(send, frame)
+      if frame.opcode ~= 1 then
+        return
+      end
+      hellos = hellos + 1
+      if hellos > 1 then
+        return send(8, "\3\240" .. "no common API revision")
+      end
+      send(1, vim.json.encode({ type = "welcome", client = { id = "client:1" } }))
+      vim.defer_fn(function()
+        send(8, "\3\233" .. "restarting")
+      end, 50)
+    end)
+    local notify = vim.notify
+    vim.notify = function(message)
+      notes[#notes + 1] = message
+    end
+    connect(server.path)
+    local retried = vim.wait(5000, function()
+      return hellos >= 4
+    end)
+    vim.wait(50)
+    vim.notify = notify
+    assert.is_true(retried)
+    assert.are.equal(1, #notes)
+    assert.matches("no common API revision", notes[1])
+  end)
 end)
