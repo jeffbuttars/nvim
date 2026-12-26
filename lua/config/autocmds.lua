@@ -54,58 +54,33 @@ vim.api.nvim_create_autocmd({ "CursorHold", "BufLeave", "FocusLost", "WinLeave",
 -- When in insert mode, show linear numbers
 -- When not in insert mode, show current line number with relative numbers
 -- And last of all, only be relative in the buffer we're editing.
-vim.api.nvim_create_autocmd({ "InsertLeave" }, {
-  pattern = "*",
-  callback = function()
-    if vim.api.nvim_get_option_value("filetype", {}) == "codediff-explorer" then
-      return
-    end
+local function set_cursor_ui(cursorline, cursorcolumn, relativenumber)
+  if vim.bo.buftype ~= "" or vim.bo.filetype == "codediff-explorer" then
+    return
+  end
 
-    vim.opt.cursorline = true
-    vim.opt.cursorcolumn = true
-    vim.opt.relativenumber = true
+  vim.opt_local.cursorline = cursorline
+  vim.opt_local.cursorcolumn = cursorcolumn
+  vim.opt_local.relativenumber = relativenumber
+end
+
+vim.api.nvim_create_autocmd({ "InsertLeave", "BufEnter", "FocusGained", "WinEnter" }, {
+  callback = function()
+    set_cursor_ui(true, true, true)
   end,
   group = ButtarsACmds,
 })
 
 vim.api.nvim_create_autocmd({ "InsertEnter" }, {
-  pattern = "*",
   callback = function()
-    if vim.api.nvim_get_option_value("filetype", {}) == "codediff-explorer" then
-      return
-    end
-
-    -- vim.opt.cursorline = false
-    vim.opt.cursorcolumn = false
-    vim.opt.relativenumber = false
+    set_cursor_ui(true, false, false)
   end,
   group = ButtarsACmds,
 })
 
 vim.api.nvim_create_autocmd({ "BufLeave", "FocusLost", "WinLeave" }, {
-  pattern = "*",
   callback = function()
-    if vim.api.nvim_get_option_value("filetype", {}) == "codediff-explorer" then
-      return
-    end
-
-    vim.opt.cursorcolumn = false
-    vim.opt.cursorline = false
-    vim.opt.relativenumber = false
-  end,
-  group = ButtarsACmds,
-})
-
-vim.api.nvim_create_autocmd({ "BufEnter", "FocusGained", "WinEnter" }, {
-  pattern = "*",
-  callback = function()
-    if vim.api.nvim_get_option_value("filetype", {}) == "codediff-explorer" then
-      return
-    end
-
-    vim.opt.relativenumber = true
-    vim.opt.cursorline = true
-    vim.opt.cursorcolumn = true
+    set_cursor_ui(false, false, false)
   end,
   group = ButtarsACmds,
 })

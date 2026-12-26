@@ -36,9 +36,6 @@ return {
       "moyiz/blink-emoji.nvim",
       -- "Exafunction/windsurf.nvim",
     },
-    build = function()
-      require("blink.pairs").build():pwait(60000)
-    end,
 
     opts = {
       fuzzy = {
@@ -61,14 +58,9 @@ return {
                 return { ":" }
               end,
             },
-            -- should_show_items = function()
-            --   return vim.tbl_contains(
-            --     -- Enable emoji completion only for git commits and markdown.
-            --     -- By default, enabled for all file-types.
-            --     { "gitcommit", "markdown" },
-            --     vim.o.filetype
-            --   )
-            -- end,
+            should_show_items = function()
+              return vim.tbl_contains({ "gitcommit", "markdown", "text" }, vim.o.filetype)
+            end,
           },
         },
       },

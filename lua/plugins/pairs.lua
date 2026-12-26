@@ -33,7 +33,7 @@ return {
     highlights = {
       enabled = true,
       -- requires require('vim._extui').enable({}), otherwise has no effect
-      cmdline = true,
+      cmdline = false,
       -- groups = {
       --   "BlinkPairsOrange",
       --   "BlinkPairsPurple",

@@ -1,3 +1,9 @@
 {
-  "plugins": []
+  "plugins": {
+    "mini.statuscolumn": {
+      "rev": "b53c1fa84e1b2f9ef78a86656c2546055376e0c3",
+      "src": "https://github.com/nvim-mini/mini.statuscolumn",
+      "version": "'stable'"
+    }
+  }
 }

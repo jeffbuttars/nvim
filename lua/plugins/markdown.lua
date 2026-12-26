@@ -1,5 +1,4 @@
 return {
-  { "ellisonleao/glow.nvim", config = true, cmd = "Glow" },
   { "noisesfromspace/touchup.nvim", opts = {} },
   { "MeanderingProgrammer/render-markdown.nvim", enabled = false },
   -- {

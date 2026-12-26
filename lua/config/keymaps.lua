@@ -88,10 +88,6 @@ vim.api.nvim_set_keymap("n", "<leader>p", '"+p', { noremap = true })
 vim.api.nvim_set_keymap("t", "<C-k>", "<C-p>", { noremap = true })
 vim.api.nvim_set_keymap("t", "<C-j>", "<C-n>", { noremap = true })
 
-vim.keymap.set("n", "c-]", function()
-  vim.lsp.buf.definition()
-end, { noremap = true })
-
 -- buffers
 -- vim.keymap.del("n", "[b")
 -- vim.keymap.del("n", "]b")
