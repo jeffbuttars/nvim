@@ -71,7 +71,8 @@ local function new(connection, path, session_id, label)
   local session = { session_id = session_id }
   local views, hidden, tabs, warned = {}, {}, {}, {}
   local newest = layout.newest()
-  local current, focus, dormant, follow, opening_window
+  local current, focus, dormant, follow, opening_window, ended
+  local known_blocks = {}
   local pending, fetching, fetch_again = 0, false, false
   local settle_timer = assert(vim.uv.new_timer())
   local apply, check
@@ -218,11 +219,14 @@ local function new(connection, path, session_id, label)
         end
       end
     end
-    action()
+    local ok, err = pcall(action)
     for window, fixed in pairs(restore) do
       if vim.api.nvim_win_is_valid(window) then
         vim.wo[window].winfixwidth, vim.wo[window].winfixheight = fixed[1], fixed[2]
       end
+    end
+    if not ok then
+      error(err, 0)
     end
   end
 
@@ -245,8 +249,9 @@ local function new(connection, path, session_id, label)
       vim.bo[vim.api.nvim_win_get_buf(anchor)].bufhidden = "wipe"
       layout.build(tree, anchor, place)
     end
+    local kept = layout.leaves(old)
     for block_id, window in pairs(panes) do
-      if not shown[block_id] or not old then
+      if not shown[block_id] or not vim.list_contains(kept, block_id) then
         close_window(window)
       end
     end
@@ -320,12 +325,21 @@ local function new(connection, path, session_id, label)
     end
   end
 
+  local function other_windows(tab, panes)
+    local others = vim.tbl_filter(function(window)
+      return not vim.list_contains(vim.tbl_values(panes), window)
+    end, layout_windows(tab.page))
+    table.sort(others)
+    return table.concat(others, " ")
+  end
+
   local function resize_tabs()
     for _, tab in pairs(tabs) do
       if tab.tree then
         local panes = find_panes(tab)
         layout.resize(tab.tree, panes)
         tab.sizes = layout.sizes(tab.tree, panes)
+        tab.others = other_windows(tab, panes)
       end
     end
   end
@@ -358,7 +372,7 @@ local function new(connection, path, session_id, label)
   end
 
   function apply(view)
-    if not newest.accept(view.revision) then
+    if ended or not newest.accept(view.revision) then
       return
     end
     current = view
@@ -383,7 +397,12 @@ local function new(connection, path, session_id, label)
     if was_typing and focused_pane() then
       vim.cmd.startinsert()
     end
+    for block_id in pairs(vim.tbl_extend("keep", known_blocks, terminals)) do
+      agents.set_closed(block_id, terminals[block_id] == nil)
+    end
+    known_blocks = terminals
     if #(view.windows or {}) == 0 then
+      ended = true
       sessions[session_id] = nil
       settle_timer:close()
       notify(label .. " has no terminals left", vim.log.levels.INFO)
@@ -433,7 +452,12 @@ local function new(connection, path, session_id, label)
       if tab.tree and vim.api.nvim_tabpage_is_valid(tab.page) then
         local panes = find_panes(tab)
         local sizes = layout.sizes(tab.tree, panes)
-        if sizes.width ~= tab.sizes.width or sizes.height ~= tab.sizes.height then
+        local others = other_windows(tab, panes)
+        if
+          sizes.width ~= tab.sizes.width
+          or sizes.height ~= tab.sizes.height
+          or others ~= tab.others -- Neovim evens out all windows when one opens or closes.
+        then
           layout.resize(tab.tree, panes)
           sizes = layout.sizes(tab.tree, panes)
         else
@@ -441,7 +465,7 @@ local function new(connection, path, session_id, label)
             change("session.resize_pane", border, true)
           end
         end
-        tab.sizes = sizes
+        tab.sizes, tab.others = sizes, others
       end
     end
   end
@@ -576,6 +600,25 @@ local function new(connection, path, session_id, label)
     })
   end
 
+  function session.running_pids(block_id, callback)
+    connection.call("com.superlogical.terminal.process", {
+      session_id = session_id,
+      block_id = block_id,
+      args = vim.empty_dict(),
+    }, function(err, result)
+      local pids = {}
+      if result then
+        for _, process in ipairs(result.ancestors or {}) do
+          pids[process.pid] = true
+        end
+        for _, process in pairs({ result.child, result.foreground }) do
+          pids[process.pid] = true
+        end
+      end
+      callback(err, pids)
+    end)
+  end
+
   function session.activate()
     if dormant or hidden[focus] then
       return session.reopen()
@@ -605,7 +648,7 @@ local function new(connection, path, session_id, label)
   function session.command(method, payload, typing, on_done)
     -- A focus change that is still waiting must reach Rex first, or it would undo this one.
     check()
-    follow = typing and "type" or true
+    follow, dormant = typing and "type" or true, false
     change(method, payload, false, on_done)
   end
 
@@ -617,7 +660,8 @@ function M.open(connection, path, session_id, label, in_new_tab)
     return sessions[session_id].reopen()
   end
   local window = vim.api.nvim_get_current_win()
-  if in_new_tab or sidebar.is_sidebar(window) then
+  local floating = vim.api.nvim_win_get_config(window).relative ~= ""
+  if in_new_tab or floating or sidebar.is_sidebar(window) then
     window = nil
   end
   for _, session in pairs(sessions) do

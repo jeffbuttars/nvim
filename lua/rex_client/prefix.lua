@@ -1,6 +1,8 @@
 local M = {}
 
 local PREFIX = "\2"
+-- Your global terminal maps and LazyVim's turn these into something else.
+local PASS_THROUGH = { "<C-j>", "<C-k>", "<C-/>", "<C-_>" }
 
 local function move(command)
   return function()
@@ -39,6 +41,9 @@ local ACTIONS = {
 }
 
 function M.attach(buffer, type_text)
+  for _, key in ipairs(PASS_THROUGH) do
+    vim.keymap.set("t", key, key, { buffer = buffer, nowait = true })
+  end
   vim.keymap.set({ "n", "t" }, "<C-b>", function()
     -- A plain mapping such as <C-b>v would give up after 'timeoutlen'.
     local ok, key = pcall(vim.fn.getcharstr)

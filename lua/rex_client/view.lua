@@ -44,6 +44,17 @@ local function hide_columns(window)
   vim.api.nvim_set_option_value("signcolumn", "no", options)
 end
 
+local function without_answers(data)
+  return (
+    data
+      :gsub("\27P.-\27\\", "")
+      :gsub("\27%].-\27\\", "")
+      :gsub("\27%[[?>=][%d;:]*%$?[%a]", "")
+      :gsub("\27%[%d+;%d+R", "")
+      :gsub("\27%[0n", "")
+  )
+end
+
 local function create(connection, path, target)
   local view = { target = target }
   local buffer = vim.api.nvim_create_buf(false, true)
@@ -70,8 +81,14 @@ local function create(connection, path, target)
   end
 
   local function type_text(data)
-    if feeding or answering_late or vim.b[buffer].rex_state == "exited" then
+    if feeding or vim.b[buffer].rex_state == "exited" then
       return
+    end
+    if answering_late then
+      data = without_answers(data)
+      if data == "" then
+        return
+      end
     end
     if not connection.connected then
       if not warned then
@@ -179,7 +196,7 @@ local function create(connection, path, target)
   end
 
   -- After an OSC sequence, Neovim holds its answers until right after this event, when `feeding`
-  -- is already off.
+  -- is already off. Keys typed meanwhile arrive in the same piece of text.
   vim.api.nvim_create_autocmd("TermRequest", {
     buffer = buffer,
     callback = function()

@@ -32,12 +32,15 @@ end
 
 local function describe(block_id)
   local block = blocks[block_id]
+  if block and block.closed then
+    return nil
+  end
   local record, state = most_urgent(block and block.records or {})
   if not record then
     if not (block and block.expected_app) then
       return nil
     end
-    record, state = { effective_app = block.expected_app }, "idle"
+    record, state = { effective_app = block.expected_app, starting = true }, "idle"
   end
   return {
     block_id = block_id,
@@ -45,6 +48,8 @@ local function describe(block_id)
     session = labels[block.session_id] or "",
     app = record.effective_app or (record.owner and record.owner.name) or "program",
     state = state,
+    starting = record.starting,
+    owner_pid = record.owner and record.owner.pid,
     message = record.msg or record.title or record.kind or block.title or "",
   }
 end
@@ -85,6 +90,15 @@ end
 function M.expect(session_id, block_id, app)
   block_for(session_id, block_id).expected_app = app
   changed()
+end
+
+-- Rex keeps a closed terminal for about a minute so that it can be undone.
+function M.set_closed(block_id, closed)
+  local block = blocks[block_id]
+  if block and (block.closed or false) ~= closed then
+    block.closed = closed
+    changed()
+  end
 end
 
 function M.title(block_id)

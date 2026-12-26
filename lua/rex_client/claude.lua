@@ -13,22 +13,50 @@ local function notify(message, level)
   vim.notify("Rex: " .. message, level or vim.log.levels.WARN)
 end
 
-local function find(current)
-  local in_tab, in_session = {}, {}
+local function prefer_tab(current, found)
   local tab_blocks = current.tab_blocks(vim.api.nvim_get_current_tabpage())
-  for _, agent in ipairs(agents.list()) do
-    if agent.app == CLAUDE_APP and agent.session_id == current.session_id then
-      in_session[#in_session + 1] = agent
-      if vim.list_contains(tab_blocks, agent.block_id) then
-        in_tab[#in_tab + 1] = agent
-      end
-    end
-  end
-  return #in_tab > 0 and in_tab or in_session
+  local in_tab = vim.tbl_filter(function(agent)
+    return vim.list_contains(tab_blocks, agent.block_id)
+  end, found)
+  return #in_tab > 0 and in_tab or found
 end
 
-local function choose(current, on_none, action)
-  local found = find(current)
+-- A finished Claude leaves its status behind, and its terminal may be a plain shell by now.
+local function find(current, callback)
+  local candidates = vim.tbl_filter(function(agent)
+    return agent.app == CLAUDE_APP and agent.session_id == current.session_id
+  end, agents.list())
+  local waiting, running, problem = #candidates, {}, nil
+  local function finish()
+    if problem then
+      return notify(problem, vim.log.levels.ERROR)
+    end
+    callback(prefer_tab(
+      current,
+      vim.tbl_filter(function(agent)
+        return running[agent.block_id]
+      end, candidates)
+    ))
+  end
+  if waiting == 0 then
+    return finish()
+  end
+  for _, agent in ipairs(candidates) do
+    current.running_pids(agent.block_id, function(err, pids)
+      if err and err.code ~= "not_found" then
+        problem = err.message
+      elseif not err then
+        running[agent.block_id] = agent.starting or pids[agent.owner_pid or 0]
+      end
+      waiting = waiting - 1
+      if waiting == 0 then
+        finish()
+      end
+    end)
+  end
+end
+
+local function pick(found, on_none, action)
   if #found == 0 then
     return on_none()
   elseif #found == 1 then
@@ -52,12 +80,10 @@ local function choose(current, on_none, action)
   end)
 end
 
-local function with_session(action)
-  local current = session.recent()
-  if not current then
-    return notify("open a session first with :Rex")
-  end
-  action(current)
+local function choose(current, on_none, action)
+  find(current, function(found)
+    pick(found, on_none, action)
+  end)
 end
 
 local function start(current)
@@ -95,21 +121,19 @@ local function start(current)
   )
 end
 
-local function toggle()
-  with_session(function(current)
-    choose(current, function()
-      start(current)
-    end, function(agent)
-      if not current.is_visible(agent.block_id) then
-        current.go_to(agent.block_id)
-      elseif not current.hide(agent.block_id) then
-        notify("Claude is the only window open, so it stays")
-      end
-    end)
+local function toggle(current)
+  choose(current, function()
+    start(current)
+  end, function(agent)
+    if not current.is_visible(agent.block_id) then
+      current.go_to(agent.block_id)
+    elseif not current.hide(agent.block_id) then
+      notify("Claude is the only window open, so it stays")
+    end
   end)
 end
 
-local function send(options)
+local function send(current, options)
   local cli = require("sidekick.cli")
   local message, text = "", options.text
   if not text then
@@ -122,20 +146,18 @@ local function send(options)
     end
   end
   message = require("sidekick.config").get_tool(CLAUDE):format(text)
-  with_session(function(current)
-    choose(current, function()
-      notify("there's no Claude in this session yet, start one first")
-    end, function(agent)
-      if vim.fn.mode():match("[vV\22]") then
-        vim.cmd.normal({ vim.fn.mode(), bang = true })
-      end
-      -- Without the escape character, the text can't end the paste early.
-      local pasted = PASTE_START .. message:gsub("\27", "") .. PASTE_END
-      current.write(agent.block_id, pasted .. (options.submit and "\r" or " "))
-      if options.focus ~= false then
-        current.go_to(agent.block_id)
-      end
-    end)
+  choose(current, function()
+    notify("there's no Claude in this session yet, start one first")
+  end, function(agent)
+    if vim.fn.mode():match("[vV\22]") then
+      vim.cmd.normal({ vim.fn.mode(), bang = true })
+    end
+    -- Without the escape character, the text can't end the paste early.
+    local pasted = PASTE_START .. message:gsub("\27", "") .. PASTE_END
+    current.write(agent.block_id, pasted .. (options.submit and "\r" or " "))
+    if options.focus ~= false then
+      current.go_to(agent.block_id)
+    end
   end)
 end
 
@@ -148,16 +170,18 @@ function M.install()
   local sidekick_toggle, sidekick_send = cli.toggle, cli.send
   cli.toggle = function(options)
     local name = type(options) == "string" and options or (options or {}).name
-    if name == CLAUDE then
-      return toggle()
+    local current = session.recent()
+    if name == CLAUDE and current then
+      return toggle(current)
     end
     return sidekick_toggle(options)
   end
   cli.send = function(options)
     options = type(options) == "string" and { msg = options } or options or {}
     local name = options.name or (options.filter or {}).name
-    if name == nil or name == CLAUDE then
-      return send(options)
+    local current = session.recent()
+    if (name == nil or name == CLAUDE) and current then
+      return send(current, options)
     end
     return sidekick_send(options)
   end
