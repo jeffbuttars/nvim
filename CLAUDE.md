@@ -55,7 +55,7 @@ stylua .
 ### Testing Changes
 After modifying configuration files, restart NeoVim (`<leader>qR`) or reload the specific module.
 
-Plenary busted specs live in `tests/` (currently `lua/just_recipes/`):
+Plenary busted specs live in `tests/` (one folder per module):
 ```bash
 nvim --headless --noplugin -u tests/minimal_init.lua \
   -c "PlenaryBustedDirectory tests/ { minimal_init = 'tests/minimal_init.lua' }"
