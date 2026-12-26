@@ -3,6 +3,7 @@ vim.opt.runtimepath:append({ plugins .. "codediff.nvim", plugins .. "nui.nvim" }
 
 local helpers = require("tests.chezmoi.helpers")
 local explorer = require("chezmoi_explorer")
+local lifecycle = require("codediff.ui.lifecycle")
 local status = require("chezmoi_status")
 
 describe("chezmoi explorer", function()
@@ -11,7 +12,8 @@ describe("chezmoi explorer", function()
   local function open(path)
     explorer.open(path)
     local ready = vim.wait(5000, function()
-      return vim.bo.filetype == "chezmoi-status" and vim.fn.maparg("]f", "n") ~= ""
+      local original, modified = lifecycle.get_windows(vim.api.nvim_get_current_tabpage())
+      return vim.bo.filetype == "chezmoi-status" and original and modified
     end)
     assert(ready, "the status tab did not open")
   end
@@ -21,7 +23,9 @@ describe("chezmoi explorer", function()
   end)
 
   after_each(function()
-    vim.cmd("tabclose")
+    if #vim.api.nvim_list_tabpages() > 1 then
+      vim.cmd("tabclose")
+    end
     home.close()
   end)
 
@@ -43,6 +47,7 @@ describe("chezmoi explorer", function()
     vim.api.nvim_feedkeys("]f", "x", false)
 
     assert.matches("file", vim.api.nvim_get_current_line())
+    assert.is_false(home.said("could not show"))
   end)
 
   it("runs a shortcut on the file under the cursor in the tree", function()
@@ -129,4 +134,54 @@ describe("chezmoi explorer", function()
       assert.not_equal("", vim.fn.maparg("r", "n"))
     end)
   end
+
+  for _, place in ipairs({ "a diff pane", "a normal window" }) do
+    it("locks a copy forgotten from " .. place, function()
+      home.track(".file", "old")
+      helpers.write(home.path .. "/.file", "new")
+      local source = home.source .. "/dot_file"
+      if place == "a diff pane" then
+        open()
+        wait_for_diff(source)
+        vim.api.nvim_set_current_win(vim.fn.bufwinid(source))
+      else
+        vim.cmd("tabnew " .. source)
+      end
+      local buf = vim.api.nvim_get_current_buf()
+
+      status.current("forget")
+
+      assert.is_nil(helpers.read(source))
+      assert.is_false(vim.api.nvim_buf_is_valid(buf) and vim.bo[buf].modifiable)
+    end)
+  end
+
+  it("keeps the diff on the same file after an action", function()
+    for _, name in ipairs({ ".a", ".b" }) do
+      home.track(name, "old")
+      helpers.write(home.path .. "/" .. name, "new")
+    end
+    open(home.path .. "/.b")
+    wait_for_diff(home.source .. "/dot_b")
+    vim.api.nvim_set_current_win(vim.fn.bufwinid(home.path .. "/.b"))
+
+    status.current("re_add")
+    vim.wait(500)
+    status.current("re_add")
+
+    assert.equal(home.path .. "/.b", vim.api.nvim_buf_get_name(0))
+    assert.equal("old", helpers.read(home.source .. "/dot_a"))
+  end)
+
+  it("closes with q when it is the only tab", function()
+    home.track(".file", "old")
+    helpers.write(home.path .. "/.file", "new")
+    open()
+    vim.cmd("tabonly")
+
+    vim.api.nvim_feedkeys("q", "x", false)
+
+    assert.equal(1, #vim.api.nvim_list_tabpages())
+    assert.not_equal("chezmoi-status", vim.bo.filetype)
+  end)
 end)

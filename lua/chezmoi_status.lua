@@ -149,6 +149,8 @@ local function copy_to_source(command, item)
     refusal = "chezmoi does not re-add templates, use merge"
   elseif command == "re-add" and name:find("^symlink_") then
     refusal = "chezmoi does not re-add links, use add"
+  elseif command == "re-add" and name:find("^remove_") then
+    refusal = "chezmoi is set to delete it, use add to keep it"
   end
   if refusal then
     vim.notify(item.text .. ": " .. refusal, vim.log.levels.WARN)
@@ -159,6 +161,24 @@ local function copy_to_source(command, item)
     return
   end
   act({ command, item.path }, item.text)
+end
+
+-- autosave would recreate a forgotten copy from a buffer that is still open
+local function retire_buffers(source)
+  if vim.uv.fs_lstat(source) then
+    return
+  end
+  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+    local name = vim.api.nvim_buf_get_name(buf)
+    if name == source or vim.startswith(name, source .. "/") then
+      if #vim.fn.win_findbuf(buf) == 0 then
+        vim.api.nvim_buf_delete(buf, { force = true })
+      else
+        vim.bo[buf].modifiable = false
+        vim.bo[buf].bufhidden = "wipe"
+      end
+    end
+  end
 end
 
 M.operations = {
@@ -176,6 +196,7 @@ M.operations = {
     local scope = vim.fn.isdirectory(source) == 1 and " and everything in it" or ""
     if confirmed("Stop tracking " .. item.text .. scope .. "? chezmoi's copy is deleted.") then
       act({ "forget", "--force", item.path }, item.text)
+      retire_buffers(source)
     end
   end,
   apply = function(item)
@@ -199,7 +220,7 @@ M.operations = {
 
 local saving = false
 
-function M.buffer_for(path)
+local function buffer_for(path)
   for _, buf in ipairs(vim.api.nvim_list_bufs()) do
     if vim.api.nvim_buf_get_name(buf) == path then
       return buf
@@ -211,7 +232,7 @@ function M.save_without_applying(paths)
   saving = true
   local ok, message = pcall(function()
     for _, path in ipairs(paths) do
-      local buf = M.buffer_for(path)
+      local buf = buffer_for(path)
       if buf and vim.bo[buf].modified then
         vim.api.nvim_buf_call(buf, function()
           vim.cmd.write()
@@ -316,7 +337,7 @@ function M.current(action)
   M.operations[action](item)
   vim.cmd.checktime()
   if explorer and explorer.is_current() then
-    explorer.refresh()
+    explorer.refresh(path)
   end
 end
 

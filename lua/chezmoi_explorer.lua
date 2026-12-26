@@ -134,7 +134,10 @@ local function cursor_item()
   return state.items[line_of(state.selected) or 0]
 end
 
-local function refresh()
+local open_panel, focus_panel
+
+-- keep is a file to go on showing even if it is no longer out of step
+local function refresh(keep)
   if not alive() then
     return
   end
@@ -147,6 +150,13 @@ local function refresh()
   render()
   if panel_open() then
     vim.api.nvim_win_set_cursor(state.win, { math.min(row, math.max(#state.items, 1)), 0 })
+  end
+  if keep and vim.uv.fs_stat(keep) and status.find_source(keep) then
+    show(keep)
+    return
+  elseif keep then
+    -- the diff moves to another file, so the next shortcut must not act on it unseen
+    focus_panel()
   end
   local files = files_in(state.items)
   if #files == 0 then
@@ -183,7 +193,7 @@ local function focus_diff()
   end
 end
 
-local function open_panel()
+function open_panel()
   if not tree_loaded() then
     state.buf = vim.api.nvim_create_buf(false, true)
     vim.bo[state.buf].filetype = "chezmoi-status"
@@ -222,7 +232,7 @@ local function toggle_panel()
   end
 end
 
-local function focus_panel()
+function focus_panel()
   if panel_open() then
     vim.api.nvim_set_current_win(state.win)
   else
@@ -256,10 +266,6 @@ local function operate(name)
   status.operations[name](item)
   vim.cmd("silent! checktime")
   refresh()
-  local forgotten = source and not vim.uv.fs_stat(source) and status.buffer_for(source)
-  if forgotten and #vim.fn.win_findbuf(forgotten) == 0 then
-    vim.api.nvim_buf_delete(forgotten, { force = true })
-  end
 end
 
 M.refresh = refresh
@@ -324,8 +330,13 @@ function panel_keymaps()
     A = function()
       operate("apply")
     end,
-    R = refresh,
+    R = function()
+      refresh()
+    end,
     q = function()
+      if #vim.api.nvim_list_tabpages() == 1 then
+        vim.cmd("tabnew | tabprevious")
+      end
       vim.cmd.tabclose()
     end,
     ["g?"] = function()

@@ -73,6 +73,17 @@ describe("chezmoi status", function()
     assert.is_true(home.said("does not re-add links"))
   end)
 
+  it("refuses to re-add a file set for deletion, but adds it", function()
+    helpers.write(home.source .. "/remove_dot_file", "")
+    helpers.write(home.path .. "/.file", "home")
+
+    status.operations.re_add(home.item(".file"))
+    assert.is_true(home.said("set to delete it"))
+
+    status.operations.add(home.item(".file"))
+    assert.equal("home", helpers.read(home.source .. "/dot_file"))
+  end)
+
   it("re-adds the home file into chezmoi", function()
     home.track(".file", "old")
     helpers.write(home.path .. "/.file", "new")
