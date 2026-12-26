@@ -115,6 +115,18 @@ local function confirmed(message)
   return vim.fn.confirm(message, "&Yes\n&No", 2) == 1
 end
 
+-- what chezmoi remembers writing to a home file, or nil if it never wrote it
+local function last_written(path)
+  local out = query({ "state", "get", "--bucket=entryState", "--key=" .. path })
+  return out and out ~= "" and vim.json.decode(out) or nil
+end
+
+local function source_has_edits(path)
+  local written = last_written(path)
+  local copy = vim.system({ "chezmoi", "--no-tty", "cat", path }):wait()
+  return not written or copy.code ~= 0 or vim.fn.sha256(copy.stdout) ~= written.contentsSHA256
+end
+
 local function copy_to_source(command, item)
   if not vim.uv.fs_lstat(item.path) then
     vim.notify(item.text .. " is deleted, so there is nothing to " .. command, vim.log.levels.WARN)
@@ -140,6 +152,10 @@ local function copy_to_source(command, item)
   end
   if refusal then
     vim.notify(item.text .. ": " .. refusal, vim.log.levels.WARN)
+    return
+  end
+  local question = "chezmoi's copy of " .. item.text .. " may have its own edits. Replace it?"
+  if source and not item.confirmed and source_has_edits(item.path) and not confirmed(question) then
     return
   end
   act({ command, item.path }, item.text)
@@ -183,9 +199,26 @@ M.operations = {
 
 local saving = false
 
-local function save_without_applying()
+function M.buffer_for(path)
+  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+    if vim.api.nvim_buf_get_name(buf) == path then
+      return buf
+    end
+  end
+end
+
+function M.save_without_applying(paths)
   saving = true
-  local ok, message = pcall(vim.cmd.update)
+  local ok, message = pcall(function()
+    for _, path in ipairs(paths) do
+      local buf = M.buffer_for(path)
+      if buf and vim.bo[buf].modified then
+        vim.api.nvim_buf_call(buf, function()
+          vim.cmd.write()
+        end)
+      end
+    end
+  end)
   saving = false
   if not ok then
     vim.notify(message, vim.log.levels.ERROR)
@@ -214,6 +247,22 @@ function M.apply_on_save(source_dir, path)
     end
     return
   end
+  local target = query({ "target-path", path })
+  if not target then
+    return
+  end
+  target = vim.trim(target)
+  -- chezmoi asks before overwriting a changed file only if it wrote that file before
+  if
+    vim.uv.fs_lstat(target)
+    and not last_written(target)
+    and run({ "status", "--recursive=false", target }).stdout ~= ""
+  then
+    local text = vim.fn.fnamemodify(target, ":~")
+    local message = "Saved, not applied: chezmoi has never written %s. <leader>zA overwrites it"
+    vim.notify(message:format(text), vim.log.levels.WARN)
+    return
+  end
   local result = run({ "apply", "--source-path", path })
   if result.code ~= 0 then
     report_failure("apply", result)
@@ -234,13 +283,11 @@ function M.current(action)
     vim.notify("This buffer is not a file", vim.log.levels.WARN)
     return
   end
-  if not save_without_applying() then
-    return
-  end
   local source_root = query({ "source-path" })
   if not source_root then
     return
   end
+  local buffer_path = path
   local in_source = vim.startswith(path, vim.trim(source_root) .. "/")
   if in_source then
     local target = query({ "target-path", path })
@@ -250,6 +297,9 @@ function M.current(action)
     path = vim.trim(target)
   end
   if action ~= "add" and not M.source_path(path) then
+    return
+  end
+  if not M.save_without_applying({ buffer_path, path, M.find_source(path) }) then
     return
   end
 
@@ -262,6 +312,7 @@ function M.current(action)
   if overwrites_buffer and not confirmed("Replace this chezmoi copy with your home file?") then
     return
   end
+  item.confirmed = overwrites_buffer
   M.operations[action](item)
   vim.cmd.checktime()
   if explorer and explorer.is_current() then

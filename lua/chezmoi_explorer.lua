@@ -15,10 +15,15 @@ local help = {
   "In the diff: ]c [c next/prev change, do dp move a change",
 }
 
+local panel_keymaps
+
 local function alive()
-  return state ~= nil
-    and vim.api.nvim_tabpage_is_valid(state.tab)
-    and vim.api.nvim_buf_is_valid(state.buf)
+  return state ~= nil and vim.api.nvim_tabpage_is_valid(state.tab)
+end
+
+-- :bdelete and :bwipeout can remove the tree while its tab stays open
+local function tree_loaded()
+  return state.buf ~= nil and vim.api.nvim_buf_is_loaded(state.buf)
 end
 
 function M.is_current()
@@ -55,6 +60,9 @@ local function icon_for(item, is_folder)
 end
 
 local function render()
+  if not tree_loaded() then
+    return
+  end
   local folders = {}
   for _, item in ipairs(state.items) do
     if item.parent then
@@ -176,6 +184,12 @@ local function focus_diff()
 end
 
 local function open_panel()
+  if not tree_loaded() then
+    state.buf = vim.api.nvim_create_buf(false, true)
+    vim.bo[state.buf].filetype = "chezmoi-status"
+    panel_keymaps()
+    render()
+  end
   local width = require("codediff.config").options.explorer.width
   vim.cmd("topleft vertical " .. width .. "split")
   state.win = vim.api.nvim_get_current_win()
@@ -229,26 +243,6 @@ local function select_line(then_focus)
   show(item.path)
 end
 
-local function buffer_for(path)
-  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
-    if vim.api.nvim_buf_get_name(buf) == path then
-      return buf
-    end
-  end
-end
-
--- write only the selected file's two buffers; a failed write raises and stops the action
-local function save(paths)
-  for _, path in ipairs(paths) do
-    local buf = buffer_for(path)
-    if buf and vim.bo[buf].modified then
-      vim.api.nvim_buf_call(buf, function()
-        vim.cmd.write()
-      end)
-    end
-  end
-end
-
 local function operate(name)
   local item = cursor_item()
   if not item or not item.status then
@@ -256,11 +250,13 @@ local function operate(name)
     return
   end
   local source = status.find_source(item.path)
-  save({ item.path, source })
+  if not status.save_without_applying({ item.path, source }) then
+    return
+  end
   status.operations[name](item)
   vim.cmd("silent! checktime")
   refresh()
-  local forgotten = source and not vim.uv.fs_stat(source) and buffer_for(source)
+  local forgotten = source and not vim.uv.fs_stat(source) and status.buffer_for(source)
   if forgotten and #vim.fn.win_findbuf(forgotten) == 0 then
     vim.api.nvim_buf_delete(forgotten, { force = true })
   end
@@ -297,7 +293,7 @@ local function diff_keymaps()
   end
 end
 
-local function panel_keymaps()
+function panel_keymaps()
   local panel = {
     ["]f"] = function()
       step(1)
@@ -344,6 +340,9 @@ end
 function M.open(path)
   if alive() then
     vim.api.nvim_set_current_tabpage(state.tab)
+    if not tree_loaded() then
+      open_panel()
+    end
     refresh()
     if path then
       show(path)
@@ -371,12 +370,8 @@ function M.open(path)
       focus_panel()
     end)
   end)
-  local buf = vim.api.nvim_create_buf(false, true)
-  vim.bo[buf].filetype = "chezmoi-status"
-  state = { tab = vim.api.nvim_get_current_tabpage(), buf = buf, items = items, selected = path }
-  render()
+  state = { tab = vim.api.nvim_get_current_tabpage(), items = items, selected = path }
   open_panel()
-  panel_keymaps()
   if line_of(path) then
     vim.api.nvim_win_set_cursor(state.win, { line_of(path), 0 })
   end
@@ -388,7 +383,7 @@ function M.open(path)
       if alive() then
         return
       end
-      if vim.api.nvim_buf_is_valid(state.buf) then
+      if tree_loaded() then
         vim.api.nvim_buf_delete(state.buf, { force = true })
       end
       state, M.guarded = nil, {}

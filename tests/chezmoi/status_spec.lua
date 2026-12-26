@@ -129,6 +129,16 @@ describe("chezmoi status", function()
     assert.equal("new", helpers.read(home.path .. "/.file"))
   end)
 
+  it("does not replace a home file chezmoi has never written", function()
+    helpers.write(home.path .. "/.file", "mine")
+    helpers.write(home.source .. "/dot_file", "theirs")
+
+    status.apply_on_save(home.source, home.source .. "/dot_file")
+
+    assert.equal("mine", helpers.read(home.path .. "/.file"))
+    assert.is_true(home.said("chezmoi has never written"))
+  end)
+
   it("does not run a saved script", function()
     local script = home.source .. "/run_script.sh"
     helpers.write(script, '#!/bin/sh\ntouch "$HOME/ran"')

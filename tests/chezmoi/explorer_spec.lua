@@ -70,4 +70,63 @@ describe("chezmoi explorer", function()
 
     assert.same({ "No files are out of step" }, vim.api.nvim_buf_get_lines(tree, 0, -1, false))
   end)
+
+  local function wait_for_diff(source)
+    local shown = vim.wait(5000, function()
+      return vim.fn.bufwinid(source) > 0
+    end)
+    assert(shown, "the diff did not open")
+  end
+
+  local function edit(path, text)
+    local buf = vim.fn.bufnr(path)
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, { text })
+    return buf
+  end
+
+  it("saves both panes before a shortcut in the diff", function()
+    home.track(".file", "old")
+    helpers.write(home.path .. "/.file", "new")
+    open()
+    wait_for_diff(home.source .. "/dot_file")
+    edit(home.source .. "/dot_file", "moved")
+    vim.api.nvim_set_current_win(vim.fn.bufwinid(home.path .. "/.file"))
+
+    status.current("apply")
+
+    assert.equal("moved", helpers.read(home.path .. "/.file"))
+  end)
+
+  it("asks before r replaces an edited chezmoi copy", function()
+    home.track(".file", "old")
+    helpers.write(home.path .. "/.file", "new")
+    open()
+    wait_for_diff(home.source .. "/dot_file")
+    vim.api.nvim_buf_call(edit(home.source .. "/dot_file", "edited"), vim.cmd.write)
+    home.answer = 2
+
+    vim.api.nvim_feedkeys("r", "x", false)
+
+    assert.equal(1, home.questions)
+    assert.equal("edited", helpers.read(home.source .. "/dot_file"))
+  end)
+
+  for _, command in ipairs({ "bdelete", "bwipeout" }) do
+    it("still protects the home file after :" .. command .. " on the tree", function()
+      home.track(".file", "old")
+      open(home.path .. "/.file")
+      wait_for_diff(home.source .. "/dot_file")
+      vim.cmd(command)
+      vim.cmd("tabnew")
+      vim.cmd("tabclose")
+      helpers.write(home.source .. "/dot_file", "new")
+
+      status.apply_on_save(home.source, home.source .. "/dot_file")
+
+      assert.equal("old", helpers.read(home.path .. "/.file"))
+      explorer.open()
+      assert.equal("chezmoi-status", vim.bo.filetype)
+      assert.not_equal("", vim.fn.maparg("r", "n"))
+    end)
+  end
 end)
