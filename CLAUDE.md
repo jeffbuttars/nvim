@@ -55,7 +55,7 @@ stylua .
 ### Testing Changes
 After modifying configuration files, restart NeoVim (`<leader>qR`) or reload the specific module.
 
-Plenary busted specs live in `tests/` (currently `lua/just_recipes/`):
+Plenary busted specs live in `tests/` (one folder per module):
 ```bash
 nvim --headless --noplugin -u tests/minimal_init.lua \
   -c "PlenaryBustedDirectory tests/ { minimal_init = 'tests/minimal_init.lua' }"
@@ -104,6 +104,20 @@ Many default LazyVim keymaps are explicitly deleted in `keymaps.lua` (buffer nav
 3. **Filetype Settings**: Add filetype-specific behavior to `after/ftplugin/{filetype}.lua`
 4. **Snippets**: Add snippets to `snippets/` directory (loaded by mini.snippets)
 5. **Auto-commands**: Add to the `ButtarsCustomAutocmds` group in `autocmds.lua`
+
+## Chezmoi
+
+- `lua/plugins/chezmoi-snacks.lua`: file picker (`<leader>sz`) and apply-on-save for files in the
+  chezmoi source folder. It replaces LazyVim's chezmoi extra, whose plugin has the same Lua module
+  name (`chezmoi`), so do not enable both.
+- `lua/chezmoi_status.lua`: `chezmoi status` data and the add, re-add, forget and apply actions.
+- `lua/chezmoi_explorer.lua`: `:ChezmoiStatus` / `<leader>zs`, a tab with the status tree on the
+  left and a CodeDiff diff (home file | chezmoi's copy) on the right. It uses CodeDiff internals
+  (`codediff.ui.view`), so check it after updating CodeDiff.
+- `<leader>z` group: `zz` find file, `zs` status, `za`/`zr`/`zf`/`zm`/`zA` add, re-add, forget,
+  merge or apply the current file, `zg` lazygit in the chezmoi source repo.
+- Tests: `nvim --headless --noplugin -u tests/minimal_init.lua -c "PlenaryBustedDirectory
+  tests/chezmoi/ { minimal_init = 'tests/minimal_init.lua' }"`. They use a temporary home folder.
 
 ## Claude Code Integration
 

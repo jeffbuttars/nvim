@@ -149,7 +149,7 @@ if vim.env.SSH_TTY then
       ["*"] = require("vim.ui.clipboard.osc52").paste("*"),
     },
   }
-elseif vim.env.HERDR_ENV then
+elseif vim.env.HERDR_ENV or vim.env.REX_BLOCK then
   vim.g.clipboard = {
     name = "OSC 52",
     copy = {
